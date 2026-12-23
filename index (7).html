@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b7a4b">
+<title>Safar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#eef1ee; --surface:#ffffff; --surface2:#e3e9e4; --fg:#12201a; --muted:#566a5f; --line:#d0d9d2;
+  --accent:#0b7a4b; --accent-fg:#ffffff; --accent-soft:#d3eee0;
+  --warn:#c98a00; --warn-soft:#fbefc4; --danger:#b3261e;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0d1511; --surface:#15201a; --surface2:#1d2b23; --fg:#e8f0ea; --muted:#95a99c; --line:#2a3a31;
+    --accent:#3ddc97; --accent-fg:#06281a; --accent-soft:#17382a;
+    --warn:#f5c518; --warn-soft:#3a3210; --danger:#ff8a80;
+  }
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* Login / signup */
+#auth{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.authcard{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:14px}
+.authcard h1{margin:0;font-size:1.9rem;letter-spacing:-.02em}
+.authcard .sub{margin:0;color:var(--muted);font-size:.9rem}
+.seg{display:flex;gap:4px;background:var(--surface2);padding:4px;border-radius:12px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:600;padding:10px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+input[type=text],input[type=email],input[type=password],input[type=tel],input[type=search]{font-size:1rem;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px 10px;width:100%;min-width:0}
+.err{color:var(--danger);font-size:.88rem;margin:0}
+.setup{background:var(--warn-soft);color:var(--fg);border-radius:12px;padding:14px;font-size:.9rem}
+
+/* App shell */
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--surface);border-bottom:1px solid var(--line);position:relative;z-index:1200}
+#bar strong{font-size:1.05rem}
+#bar .who{display:flex;align-items:center;gap:8px;min-width:0}
+#bar .who span.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.88rem}
+#mapwrap{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:var(--surface2)}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:64%;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.2);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:1100;display:flex;flex-direction:column;gap:12px}
+
+/* Shared bits */
+.pill{display:inline-flex;align-items:center;background:var(--accent-soft);color:var(--accent);font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.cap{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.note{font-size:.85rem;color:var(--muted);margin:0}
+.note.bad{color:var(--danger)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{font-weight:600;font-size:1rem;border:0;border-radius:12px;padding:14px 16px;background:var(--accent);color:var(--accent-fg);cursor:pointer;width:100%;text-align:center;text-decoration:none;display:block}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.sm{width:auto;padding:8px 12px;font-size:.85rem;display:inline-block}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;padding:6px;align-self:center;font-size:.9rem}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:2px;cursor:pointer;min-width:0}
+.chip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.92rem}
+.chip.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.fare{border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.step{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.step button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);font-size:1.5rem;font-weight:600;cursor:pointer;flex:none}
+.big{font-size:2.3rem;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;letter-spacing:-.02em}
+.route{display:flex;flex-direction:column;gap:6px;font-weight:500}
+.route span{display:flex;gap:8px;align-items:baseline;min-width:0}
+.route span b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.route i{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+.route i.d{border-radius:2px;background:var(--warn)}
+.card{background:var(--surface2);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.kv{display:flex;justify-content:space-between;gap:12px}
+.kv span:first-child{color:var(--muted)}
+.offer,.req{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.offer .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.offer .nm{font-weight:600}
+.offer .mt{color:var(--muted);font-size:.82rem}
+.offer .pr{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums}
+.tag{font-size:.7rem;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-left:6px}
+.tag.c{background:var(--warn-soft);color:var(--warn)}
+.wait{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.9rem;border:1px dashed var(--line);border-radius:14px;padding:14px}
+.dots{display:inline-flex;gap:4px;flex:none}
+.dots b{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 1.2s infinite ease-in-out}
+.dots b:nth-child(2){animation-delay:.2s}.dots b:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.dots b{animation:none}}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.9rem;z-index:3000;max-width:90%}
+#search{position:absolute;top:10px;left:10px;right:10px;z-index:1150;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px}
+#search .srow{display:flex;gap:8px}
+#search input{flex:1;min-width:0;padding:10px}
+#qres{display:flex;flex-direction:column;max-height:34vh;overflow:auto}
+#qres button{text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 4px;cursor:pointer;font-size:.9rem}
+#qres:empty{display:none}
+.stars{display:flex;gap:6px;flex-wrap:wrap}
+.stars button{flex:1;min-width:52px;border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:10px 0;font-weight:600;cursor:pointer}
+.adminmode #map,.adminmode #search{display:none}
+.adminmode #sheet{top:0;max-height:none;border-radius:0}
+.apcard{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.leaflet-container{font:inherit}
+</style>
+</head>
+<body>
+
+<main id="auth" hidden>
+  <form class="authcard" id="authform" autocomplete="on">
+    <div>
+      <h1>Safar</h1>
+      <p class="sub">Apna kiraya khud tay karein.</p>
+    </div>
+    <div class="seg" role="group" aria-label="Login ya signup">
+      <button type="button" id="m-login" aria-pressed="true">Login</button>
+      <button type="button" id="m-signup" aria-pressed="false">Signup</button>
+    </div>
+    <div id="signup-only" hidden style="display:flex;flex-direction:column;gap:14px">
+      <label class="f">Aapka naam<input type="text" id="f-name" autocomplete="name"></label>
+      <label class="f">Phone number<input type="tel" id="f-phone" autocomplete="tel" placeholder="03xx xxxxxxx"></label>
+      <div class="seg" role="group" aria-label="Aap kaun hain">
+        <button type="button" id="r-pax" aria-pressed="true">Passenger</button>
+        <button type="button" id="r-drv" aria-pressed="false">Driver</button>
+      </div>
+      <div id="drv-only" hidden style="display:flex;flex-direction:column;gap:14px">
+        <label class="f">Gaari (jaise Suzuki Alto)<input type="text" id="f-car"></label>
+        <label class="f">Number plate<input type="text" id="f-plate"></label>
+        <label class="f">CNIC number<input type="text" id="f-cnic" inputmode="numeric" placeholder="35202-1234567-1"></label>
+        <label class="f">Driving license number<input type="text" id="f-lic"></label>
+        <p class="note">Driver ko approval ke baad hi requests nazar aati hain. Ye maloomat sirf admin dekh sakta hai.</p>
+      </div>
+    </div>
+    <label class="f">Email<input type="email" id="f-email" autocomplete="email" required></label>
+    <label class="f">Password (kam az kam 6 huroof)<input type="password" id="f-pass" autocomplete="current-password" required minlength="6"></label>
+    <p class="err" id="auth-err" role="alert" hidden></p>
+    <button class="btn" type="submit" id="auth-go">Login</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <div id="bar"></div>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div id="search" hidden>
+      <div class="srow"><input type="search" id="q" placeholder="Jagah dhoondein (jaise Liberty Market)" autocomplete="off"><button class="btn sm" id="qgo" type="button">Dhoondein</button></div>
+      <div id="qres"></div>
+    </div>
+    <section id="sheet" aria-live="polite"></section>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script type="module" src="app.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>
